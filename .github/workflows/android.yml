@@ -1,4 +1,3 @@
-
 name: Eden A650 Edition - Android Build
 
 on:
@@ -9,6 +8,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: eden-a650-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:
@@ -45,12 +48,18 @@ jobs:
 
       - name: Build Eden Legacy
         working-directory: eden
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16138531
         run: |
-          chmod +x .ci/android/build.sh
-          .ci/android/build.sh -r -t legacy -b Release
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [ -z "$ANDROID_HOME" ]; then
+            echo "::error::Android SDK path was not provided by setup-android."
+            exit 1
+          fi
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16138531"
+          test -d "$ANDROID_NDK_HOME" || {
+            echo "::error::Android NDK not found at $ANDROID_NDK_HOME"
+            exit 1
+          }
+          bash .ci/android/build.sh -r -t legacy -b Release
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
